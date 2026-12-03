@@ -16,4 +16,4 @@ configMapGenerator:
 images:
   - name: demo-app
     newName: ghcr.io/lwbaleeiro/gitops-argocd-k8s
-    newTag: cb88ddb
+    newTag: 8caea16
