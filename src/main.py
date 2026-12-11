@@ -1,12 +1,13 @@
 import logging
 import os
-from fastapi import FastAPI, HTTPException
+from typing import Optional
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel, Field
 
 import db
 from queue_client import check_rabbitmq_health
-from producer import send_carga
+from producer import resolve_publish_delay, send_carga, send_cargas_batch
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,6 +24,13 @@ class CargaRequest(BaseModel):
     item_count: int = Field(default=10, ge=1, le=5000, description="Quantidade de itens na carga")
     item_size_bytes: int = Field(default=64, ge=0, le=10240, description="Tamanho em bytes por item")
     source: str = Field(default="web-ui", description="Identificador da origem")
+    batch_count: int = Field(default=1, ge=1, le=100, description="Quantidade de mensagens a publicar em lote")
+    publish_delay_seconds: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=30.0,
+        description="Delay em segundos entre cada publicação (usa PUBLISH_DELAY_SECONDS se omitido)",
+    )
 
 
 @app.on_event("startup")
@@ -67,21 +75,67 @@ def list_cargas(limit: int = 50):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/api/payloads")
-def trigger_carga(req: CargaRequest):
-    """Gera uma carga com as especificações solicitadas e publica no RabbitMQ."""
+def _publish_batch_background(
+    batch_count: int,
+    item_count: int,
+    item_size_bytes: int,
+    source: str,
+    publish_delay: Optional[float],
+):
     try:
+        send_cargas_batch(
+            batch_count=batch_count,
+            item_count=item_count,
+            item_size_bytes=item_size_bytes,
+            source=source,
+            publish_delay=publish_delay,
+        )
+    except Exception as e:
+        logger.error(f"Erro ao publicar lote no RabbitMQ: {e}", exc_info=True)
+
+
+@app.post("/api/payloads")
+def trigger_carga(req: CargaRequest, background_tasks: BackgroundTasks):
+    """Gera uma ou mais cargas com as especificações solicitadas e publica no RabbitMQ."""
+    try:
+        delay_used = resolve_publish_delay(req.publish_delay_seconds)
+
+        if req.batch_count > 1:
+            rmq_ok, rmq_msg = check_rabbitmq_health()
+            if not rmq_ok:
+                raise HTTPException(status_code=503, detail=f"RabbitMQ indisponível: {rmq_msg}")
+
+            background_tasks.add_task(
+                _publish_batch_background,
+                batch_count=req.batch_count,
+                item_count=req.item_count,
+                item_size_bytes=req.item_size_bytes,
+                source=req.source,
+                publish_delay=delay_used,
+            )
+            return {
+                "message": f"Publicação em lote de {req.batch_count} cargas iniciada (delay: {delay_used:.1f}s)!",
+                "batch_count": req.batch_count,
+                "item_count": req.item_count,
+                "publish_delay_seconds": delay_used,
+            }
+
         payload = send_carga(
             item_count=req.item_count,
             item_size_bytes=req.item_size_bytes,
             source=req.source,
+            publish_delay=delay_used,
         )
         return {
             "message": "Carga enfileirada no RabbitMQ com sucesso!",
+            "batch_count": 1,
             "payload_id": payload["payload_id"],
             "item_count": payload["item_count"],
             "payload_size_bytes": payload["payload_size_bytes"],
+            "publish_delay_seconds": delay_used,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Erro ao publicar carga no RabbitMQ: {e}")
         raise HTTPException(status_code=500, detail=f"Erro ao enviar carga: {e}")

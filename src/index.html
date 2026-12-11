@@ -430,7 +430,23 @@
                 <form id="cargaForm">
                     <div class="form-group">
                         <label>
-                            Quantidade de Itens:
+                            Mensagens no Lote (Publish):
+                            <span class="value-display" id="batchCountDisplay">5</span>
+                        </label>
+                        <input type="range" id="batchCount" min="1" max="50" value="5" step="1">
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            Delay no Publish (Segundos):
+                            <span class="value-display" id="publishDelayDisplay">0.5 s</span>
+                        </label>
+                        <input type="range" id="publishDelay" min="0" max="5" value="0.5" step="0.1">
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            Quantidade de Itens por Carga:
                             <span class="value-display" id="itemCountDisplay">50</span>
                         </label>
                         <input type="range" id="itemCount" min="1" max="500" value="50" step="5">
@@ -510,6 +526,10 @@
             return base + path;
         };
 
+        const batchCountSlider = document.getElementById('batchCount');
+        const batchCountDisplay = document.getElementById('batchCountDisplay');
+        const publishDelaySlider = document.getElementById('publishDelay');
+        const publishDelayDisplay = document.getElementById('publishDelayDisplay');
         const itemCountSlider = document.getElementById('itemCount');
         const itemCountDisplay = document.getElementById('itemCountDisplay');
         const itemSizeSlider = document.getElementById('itemSize');
@@ -526,6 +546,14 @@
         const modalClose = document.getElementById('modalClose');
 
         let allCargas = [];
+
+        batchCountSlider.addEventListener('input', (e) => {
+            batchCountDisplay.innerText = e.target.value;
+        });
+
+        publishDelaySlider.addEventListener('input', (e) => {
+            publishDelayDisplay.innerText = parseFloat(e.target.value).toFixed(1) + ' s';
+        });
 
         itemCountSlider.addEventListener('input', (e) => {
             itemCountDisplay.innerText = e.target.value;
@@ -630,6 +658,8 @@
             alertBox.style.display = 'none';
 
             const payloadData = {
+                batch_count: parseInt(batchCountSlider.value),
+                publish_delay_seconds: parseFloat(publishDelaySlider.value),
                 item_count: parseInt(itemCountSlider.value),
                 item_size_bytes: parseInt(itemSizeSlider.value),
                 source: document.getElementById('sourceName').value || 'web-ui'
@@ -646,11 +676,15 @@
                 if (!res.ok) throw new Error(data.detail || 'Erro ao enviar carga');
 
                 alertBox.className = 'alert-box alert-success';
-                alertBox.innerHTML = `✔ ${data.message}<br><small>ID: ${data.payload_id} (${data.item_count} itens)</small>`;
+                if (data.batch_count && data.batch_count > 1) {
+                    alertBox.innerHTML = `✔ ${data.message}<br><small>${data.batch_count} mensagens × ${data.item_count} itens (delay ${data.publish_delay_seconds}s)</small>`;
+                } else {
+                    alertBox.innerHTML = `✔ ${data.message}<br><small>ID: ${data.payload_id} (${data.item_count} itens)</small>`;
+                }
                 alertBox.style.display = 'block';
 
-                // Atualiza a tabela logo em seguida
-                setTimeout(fetchCargas, 800);
+                // Atualiza status e tabela logo em seguida
+                setTimeout(() => { fetchStatus(); fetchCargas(); }, 800);
             } catch (err) {
                 alertBox.className = 'alert-box alert-error';
                 alertBox.innerText = '✘ ' + err.message;
@@ -684,7 +718,7 @@
         // Loop de Atualização
         fetchStatus();
         fetchCargas();
-        setInterval(fetchStatus, 5000);
+        setInterval(fetchStatus, 2500);
         setInterval(fetchCargas, 2500);
     </script>
 </body>

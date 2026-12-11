@@ -50,6 +50,12 @@ spec:
               value: "admin123"
             - name: RABBITMQ_QUEUE
               value: "cargas"
+            - name: CONSUMER_DELAY_SECONDS
+              value: "1.0"
+            - name: CONSUMER_BATCH_SIZE
+              value: "25"
+            - name: CONSUMER_BATCH_DELAY_SECONDS
+              value: "0.25"
           resources:
             requests:
               memory: "64Mi"
