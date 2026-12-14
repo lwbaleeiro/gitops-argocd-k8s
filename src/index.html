@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -171,7 +172,8 @@
             accent-color: var(--accent-blue);
         }
 
-        input[type="number"], select {
+        input[type="number"],
+        select {
             width: 100%;
             padding: 8px 12px;
             background: var(--bg-tertiary);
@@ -267,9 +269,20 @@
         }
 
         @keyframes pulse {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.7); }
-            70% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(63, 185, 80, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(63, 185, 80, 0); }
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.7);
+            }
+
+            70% {
+                transform: scale(1.1);
+                box-shadow: 0 0 0 6px rgba(63, 185, 80, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(63, 185, 80, 0);
+            }
         }
 
         .table-wrapper {
@@ -329,8 +342,11 @@
         /* Modal */
         .modal-overlay {
             position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.7);
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
             display: none;
             justify-content: center;
             align-items: center;
@@ -376,15 +392,19 @@
             font-size: 1.5rem;
             cursor: pointer;
         }
-        .close-btn:hover { color: #fff; }
+
+        .close-btn:hover {
+            color: #fff;
+        }
     </style>
 </head>
+
 <body>
     <div class="container">
         <header>
             <div class="header-title">
-                <h1>🚀 GitOps Demo App - Mensageria & Banco</h1>
-                <p>Fluxo assíncrono: Producer (Carga) → RabbitMQ → Worker Consumer → PostgreSQL</p>
+                <h1>🚀 GitOps Demo App - Messaging & Database</h1>
+                <p>Async Flow: Producer (Load) → RabbitMQ → Worker Consumer → PostgreSQL</p>
             </div>
             <div>
                 <span class="badge-env" id="envBadge">dev</span>
@@ -397,8 +417,8 @@
                 <div class="status-icon">🌐</div>
                 <div class="status-info">
                     <h3>API & Frontend</h3>
-                    <p id="apiMsg">Carregando...</p>
-                    <span class="pill pill-ok" id="apiPill">Conectado</span>
+                    <p id="apiMsg">Loading...</p>
+                    <span class="pill pill-ok" id="apiPill">Connected</span>
                 </div>
             </div>
 
@@ -406,8 +426,8 @@
                 <div class="status-icon">🐇</div>
                 <div class="status-info">
                     <h3>RabbitMQ Broker</h3>
-                    <p id="rmqMsg">Verificando fila...</p>
-                    <span class="pill pill-ok" id="rmqPill">Aguardando</span>
+                    <p id="rmqMsg">Checking queue...</p>
+                    <span class="pill pill-ok" id="rmqPill">Waiting</span>
                 </div>
             </div>
 
@@ -415,8 +435,8 @@
                 <div class="status-icon">🐘</div>
                 <div class="status-info">
                     <h3>PostgreSQL</h3>
-                    <p id="dbMsg">Verificando banco...</p>
-                    <span class="pill pill-ok" id="dbPill">Aguardando</span>
+                    <p id="dbMsg">Verifying database...</p>
+                    <span class="pill pill-ok" id="dbPill">Waiting</span>
                 </div>
             </div>
         </div>
@@ -425,12 +445,12 @@
         <div class="main-grid">
             <!-- Form Card -->
             <div class="card">
-                <h2 style="font-size: 1.2rem; color: var(--accent-blue); margin-bottom: 1.2rem;">⚡ Gerador de Carga</h2>
-                
+                <h2 style="font-size: 1.2rem; color: var(--accent-blue); margin-bottom: 1.2rem;">⚡ Load Generator</h2>
+
                 <form id="cargaForm">
                     <div class="form-group">
                         <label>
-                            Mensagens no Lote (Publish):
+                            Batch Messages (Publish):
                             <span class="value-display" id="batchCountDisplay">5</span>
                         </label>
                         <input type="range" id="batchCount" min="1" max="50" value="5" step="1">
@@ -438,7 +458,7 @@
 
                     <div class="form-group">
                         <label>
-                            Delay no Publish (Segundos):
+                            Publish Delay (Seconds):
                             <span class="value-display" id="publishDelayDisplay">0.5 s</span>
                         </label>
                         <input type="range" id="publishDelay" min="0" max="5" value="0.5" step="0.1">
@@ -446,7 +466,7 @@
 
                     <div class="form-group">
                         <label>
-                            Quantidade de Itens por Carga:
+                            Quantity of Items per Batch:
                             <span class="value-display" id="itemCountDisplay">50</span>
                         </label>
                         <input type="range" id="itemCount" min="1" max="500" value="50" step="5">
@@ -454,19 +474,20 @@
 
                     <div class="form-group">
                         <label>
-                            Tamanho por Item (Bytes):
+                            Item Size (Bytes):
                             <span class="value-display" id="itemSizeDisplay">128 B</span>
                         </label>
                         <input type="range" id="itemSize" min="16" max="1024" value="128" step="16">
                     </div>
 
                     <div class="form-group">
-                        <label>Origem (Identificador):</label>
-                        <input type="text" id="sourceName" value="web-ui" style="width: 100%; padding: 8px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; color: #fff;">
+                        <label>Origem (Identifier):</label>
+                        <input type="text" id="sourceName" value="web-ui"
+                            style="width: 100%; padding: 8px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; color: #fff;">
                     </div>
 
                     <button type="submit" class="btn btn-primary" id="btnSubmit">
-                        <span>📤 Enviar Carga para RabbitMQ</span>
+                        <span>📤 Send Load to RabbitMQ</span>
                     </button>
                 </form>
 
@@ -476,10 +497,10 @@
             <!-- Table Card -->
             <div class="card table-card">
                 <div class="table-header">
-                    <h2>📋 Cargas Processadas no PostgreSQL</h2>
+                    <h2>📋 Loads Processed in PostgreSQL</h2>
                     <div class="sync-indicator">
                         <span class="sync-dot"></span>
-                        <span id="syncText">Atualizando em tempo real</span>
+                        <span id="syncText">Updating in real time</span>
                     </div>
                 </div>
 
@@ -489,16 +510,16 @@
                             <tr>
                                 <th>#</th>
                                 <th>Payload ID</th>
-                                <th>Itens</th>
-                                <th>Tamanho</th>
-                                <th>Origem</th>
-                                <th>Data / Hora</th>
-                                <th>Ações</th>
+                                <th>Items</th>
+                                <th>Size</th>
+                                <th>Source</th>
+                                <th>Date / Time</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="cargasTableBody">
                             <tr>
-                                <td colspan="7" class="empty-state">Buscando cargas no banco de dados...</td>
+                                <td colspan="7" class="empty-state">Loading loads from database...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -507,11 +528,11 @@
         </div>
     </div>
 
-    <!-- Modal para visualização de itens -->
+    <!-- Modal for viewing items -->
     <div class="modal-overlay" id="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3 style="color: var(--accent-blue)" id="modalTitle">Detalhes do Payload</h3>
+                <h3 style="color: var(--accent-blue)" id="modalTitle">Payload Details</h3>
                 <button class="close-btn" id="modalClose">&times;</button>
             </div>
             <div class="modal-body" id="modalBody"></div>
@@ -519,7 +540,7 @@
     </div>
 
     <script>
-        // Resolve URLs relativas ao subcaminho atual (funciona diretamente em /dev/ ou /staging/ ou /)
+        // Resolve URLs relative to the current subpath (works directly in /dev/ or /staging/ or /)
         const getUrl = (path) => {
             const loc = window.location.pathname;
             const base = loc.endsWith('/') ? loc : loc + '/';
@@ -563,7 +584,7 @@
             itemSizeDisplay.innerText = e.target.value + ' B';
         });
 
-        // Carrega Status dos Serviços
+        // Loads Status of Services
         async function fetchStatus() {
             try {
                 const res = await fetch(getUrl('api/status'));
@@ -576,7 +597,7 @@
 
                 // API
                 document.getElementById('apiMsg').innerText = data.services.api.message;
-                
+
                 // RabbitMQ
                 const rmqPill = document.getElementById('rmqPill');
                 document.getElementById('rmqMsg').innerText = data.services.rabbitmq.message;
@@ -599,11 +620,11 @@
                     dbPill.innerText = 'Erro';
                 }
             } catch (err) {
-                console.error("Erro ao verificar status:", err);
+                console.error("Error checking status:", err);
             }
         }
 
-        // Carrega Lista de Cargas
+        // Loads Status of Services
         async function fetchCargas() {
             try {
                 const res = await fetch(getUrl('api/cargas'));
@@ -615,8 +636,8 @@
                     cargasTableBody.innerHTML = `
                         <tr>
                             <td colspan="7" class="empty-state">
-                                Nenhuma carga processada ainda.<br>
-                                Use o gerador ao lado ou execute o script Python para enviar uma carga!
+                                No loads processed yet.<br>
+                                Use the generator on the side or run the Python script to send a load!
                             </td>
                         </tr>
                     `;
@@ -624,7 +645,7 @@
                 }
 
                 cargasTableBody.innerHTML = allCargas.map(c => {
-                    const sizeFormatted = c.payload_size_bytes > 1024 
+                    const sizeFormatted = c.payload_size_bytes > 1024
                         ? (c.payload_size_bytes / 1024).toFixed(1) + ' KB'
                         : c.payload_size_bytes + ' B';
 
@@ -638,7 +659,7 @@
                             <td style="color: var(--text-muted); font-size: 0.8rem;">${c.created_at}</td>
                             <td>
                                 <button onclick="viewPayload(${c.id})" style="background: var(--bg-tertiary); border: 1px solid var(--border-color); color: var(--accent-blue); padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
-                                    🔍 Inspecionar
+                                    🔍 Inspect
                                 </button>
                             </td>
                         </tr>
@@ -646,15 +667,15 @@
                 }).join('');
 
             } catch (err) {
-                console.error("Erro ao carregar cargas:", err);
+                console.error("Error loading loads:", err);
             }
         }
 
-        // Submissão do Formulário
+        // Submit the Form
         cargaForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             btnSubmit.disabled = true;
-            btnSubmit.innerHTML = '<span>⏳ Enfileirando carga...</span>';
+            btnSubmit.innerHTML = '<span>⏳ Enqueueing load...</span>';
             alertBox.style.display = 'none';
 
             const payloadData = {
@@ -673,17 +694,17 @@
                 });
 
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || 'Erro ao enviar carga');
+                if (!res.ok) throw new Error(data.detail || 'Error sending load');
 
                 alertBox.className = 'alert-box alert-success';
                 if (data.batch_count && data.batch_count > 1) {
-                    alertBox.innerHTML = `✔ ${data.message}<br><small>${data.batch_count} mensagens × ${data.item_count} itens (delay ${data.publish_delay_seconds}s)</small>`;
+                    alertBox.innerHTML = `✔ ${data.message}<br><small>${data.batch_count} messages × ${data.item_count} items (delay ${data.publish_delay_seconds}s)</small>`;
                 } else {
                     alertBox.innerHTML = `✔ ${data.message}<br><small>ID: ${data.payload_id} (${data.item_count} itens)</small>`;
                 }
                 alertBox.style.display = 'block';
 
-                // Atualiza status e tabela logo em seguida
+                // Update status and table soon after
                 setTimeout(() => { fetchStatus(); fetchCargas(); }, 800);
             } catch (err) {
                 alertBox.className = 'alert-box alert-error';
@@ -691,16 +712,16 @@
                 alertBox.style.display = 'block';
             } finally {
                 btnSubmit.disabled = false;
-                btnSubmit.innerHTML = '<span>📤 Enviar Carga para RabbitMQ</span>';
+                btnSubmit.innerHTML = '<span>📤 Send Load to RabbitMQ</span>';
             }
         });
 
-        // Ver detalhes do payload no Modal
-        window.viewPayload = function(id) {
+        // View payload details in Modal
+        window.viewPayload = function (id) {
             const item = allCargas.find(c => c.id === id);
             if (!item) return;
 
-            modalTitle.innerText = `Carga: ${item.payload_id} (#${item.id})`;
+            modalTitle.innerText = `Load: ${item.payload_id} (#${item.id})`;
             modalBody.innerText = JSON.stringify(item.items || [], null, 2);
             modal.style.display = 'flex';
         };
@@ -722,4 +743,5 @@
         setInterval(fetchCargas, 2500);
     </script>
 </body>
+
 </html>
