@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS cargas_processadas (
+CREATE TABLE IF NOT EXISTS processed_loads (
     id SERIAL PRIMARY KEY,
     payload_id VARCHAR(64) NOT NULL,
     item_count INT NOT NULL,

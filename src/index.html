@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GitOps Demo App - Mensageria & Banco</title>
+    <title>GitOps Demo App - Messaging & Database</title>
     <style>
         :root {
             --bg-primary: #0d1117;
@@ -447,7 +447,7 @@
             <div class="card">
                 <h2 style="font-size: 1.2rem; color: var(--accent-blue); margin-bottom: 1.2rem;">⚡ Load Generator</h2>
 
-                <form id="cargaForm">
+                <form id="loadForm">
                     <div class="form-group">
                         <label>
                             Batch Messages (Publish):
@@ -481,7 +481,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label>Origem (Identifier):</label>
+                        <label>Source (Identifier):</label>
                         <input type="text" id="sourceName" value="web-ui"
                             style="width: 100%; padding: 8px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; color: #fff;">
                     </div>
@@ -517,7 +517,7 @@
                                 <th>Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="cargasTableBody">
+                        <tbody id="loadsTableBody">
                             <tr>
                                 <td colspan="7" class="empty-state">Loading loads from database...</td>
                             </tr>
@@ -555,10 +555,10 @@
         const itemCountDisplay = document.getElementById('itemCountDisplay');
         const itemSizeSlider = document.getElementById('itemSize');
         const itemSizeDisplay = document.getElementById('itemSizeDisplay');
-        const cargaForm = document.getElementById('cargaForm');
+        const loadForm = document.getElementById('loadForm');
         const btnSubmit = document.getElementById('btnSubmit');
         const alertBox = document.getElementById('alertBox');
-        const cargasTableBody = document.getElementById('cargasTableBody');
+        const loadsTableBody = document.getElementById('loadsTableBody');
         const envBadge = document.getElementById('envBadge');
 
         const modal = document.getElementById('modal');
@@ -566,7 +566,7 @@
         const modalBody = document.getElementById('modalBody');
         const modalClose = document.getElementById('modalClose');
 
-        let allCargas = [];
+        let allLoads = [];
 
         batchCountSlider.addEventListener('input', (e) => {
             batchCountDisplay.innerText = e.target.value;
@@ -606,7 +606,7 @@
                     rmqPill.innerText = 'Online';
                 } else {
                     rmqPill.className = 'pill pill-err';
-                    rmqPill.innerText = 'Erro';
+                    rmqPill.innerText = 'Error';
                 }
 
                 // Postgres
@@ -617,23 +617,23 @@
                     dbPill.innerText = 'Online';
                 } else {
                     dbPill.className = 'pill pill-err';
-                    dbPill.innerText = 'Erro';
+                    dbPill.innerText = 'Error';
                 }
             } catch (err) {
                 console.error("Error checking status:", err);
             }
         }
 
-        // Loads Status of Services
-        async function fetchCargas() {
+        // Fetch Processed Loads
+        async function fetchLoads() {
             try {
-                const res = await fetch(getUrl('api/cargas'));
+                const res = await fetch(getUrl('api/loads'));
                 if (!res.ok) return;
                 const data = await res.json();
-                allCargas = data.cargas || [];
+                allLoads = data.loads || [];
 
-                if (allCargas.length === 0) {
-                    cargasTableBody.innerHTML = `
+                if (allLoads.length === 0) {
+                    loadsTableBody.innerHTML = `
                         <tr>
                             <td colspan="7" class="empty-state">
                                 No loads processed yet.<br>
@@ -644,7 +644,7 @@
                     return;
                 }
 
-                cargasTableBody.innerHTML = allCargas.map(c => {
+                loadsTableBody.innerHTML = allLoads.map(c => {
                     const sizeFormatted = c.payload_size_bytes > 1024
                         ? (c.payload_size_bytes / 1024).toFixed(1) + ' KB'
                         : c.payload_size_bytes + ' B';
@@ -653,7 +653,7 @@
                         <tr>
                             <td><strong>${c.id}</strong></td>
                             <td><span class="badge-payload">${escapeHtml(c.payload_id)}</span></td>
-                            <td>${c.item_count} itens</td>
+                            <td>${c.item_count} items</td>
                             <td>${sizeFormatted}</td>
                             <td><span class="badge-source">${escapeHtml(c.source)}</span></td>
                             <td style="color: var(--text-muted); font-size: 0.8rem;">${c.created_at}</td>
@@ -672,7 +672,7 @@
         }
 
         // Submit the Form
-        cargaForm.addEventListener('submit', async (e) => {
+        loadForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             btnSubmit.disabled = true;
             btnSubmit.innerHTML = '<span>⏳ Enqueueing load...</span>';
@@ -700,12 +700,12 @@
                 if (data.batch_count && data.batch_count > 1) {
                     alertBox.innerHTML = `✔ ${data.message}<br><small>${data.batch_count} messages × ${data.item_count} items (delay ${data.publish_delay_seconds}s)</small>`;
                 } else {
-                    alertBox.innerHTML = `✔ ${data.message}<br><small>ID: ${data.payload_id} (${data.item_count} itens)</small>`;
+                    alertBox.innerHTML = `✔ ${data.message}<br><small>ID: ${data.payload_id} (${data.item_count} items)</small>`;
                 }
                 alertBox.style.display = 'block';
 
                 // Update status and table soon after
-                setTimeout(() => { fetchStatus(); fetchCargas(); }, 800);
+                setTimeout(() => { fetchStatus(); fetchLoads(); }, 800);
             } catch (err) {
                 alertBox.className = 'alert-box alert-error';
                 alertBox.innerText = '✘ ' + err.message;
@@ -718,7 +718,7 @@
 
         // View payload details in Modal
         window.viewPayload = function (id) {
-            const item = allCargas.find(c => c.id === id);
+            const item = allLoads.find(c => c.id === id);
             if (!item) return;
 
             modalTitle.innerText = `Load: ${item.payload_id} (#${item.id})`;
@@ -736,11 +736,11 @@
             return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         }
 
-        // Loop de Atualização
+        // Refresh Loop
         fetchStatus();
-        fetchCargas();
+        fetchLoads();
         setInterval(fetchStatus, 2500);
-        setInterval(fetchCargas, 2500);
+        setInterval(fetchLoads, 2500);
     </script>
 </body>
 

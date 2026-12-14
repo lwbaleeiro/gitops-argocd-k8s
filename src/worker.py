@@ -17,7 +17,7 @@ RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "rabbitmq")
 RABBITMQ_PORT = int(os.getenv("RABBITMQ_PORT", "5672"))
 RABBITMQ_USER = os.getenv("RABBITMQ_USER", "admin")
 RABBITMQ_PASSWORD = os.getenv("RABBITMQ_PASSWORD", "admin123")
-RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "cargas")
+RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "loads")
 
 CONSUMER_DELAY_SECONDS = max(0.0, float(os.getenv("CONSUMER_DELAY_SECONDS", "1.0")))
 CONSUMER_BATCH_SIZE = int(os.getenv("CONSUMER_BATCH_SIZE", "25"))
@@ -28,7 +28,7 @@ running = True
 
 def signal_handler(sig, frame):
     global running
-    logger.info("Sinal de término recebido. Encerrando worker suavemente...")
+    logger.info("Termination signal received. Shutting down worker gracefully...")
     running = False
 
 
@@ -37,7 +37,7 @@ signal.signal(signal.SIGTERM, signal_handler)
 
 
 def sleep_keeping_heartbeat(ch, duration: float):
-    """Aguarda mantendo os heartbeats do RabbitMQ ativos e respeitando shutdown."""
+    """Sleep while keeping RabbitMQ heartbeats active and respecting shutdown."""
     if duration <= 0:
         return
     step = 0.25
@@ -55,42 +55,42 @@ def sleep_keeping_heartbeat(ch, duration: float):
 def process_message(ch, method, properties, body):
     try:
         data = json.loads(body.decode("utf-8"))
-        payload_id = data.get("payload_id", "desconhecido")
+        payload_id = data.get("payload_id", "unknown")
         item_count = data.get("item_count", 0)
         payload_size_bytes = data.get("payload_size_bytes", len(body))
         items = data.get("items", [])
         source = data.get("source", "producer")
 
-        logger.info(f"📥 Recebida carga '{payload_id}' com {item_count} itens ({payload_size_bytes} bytes) de '{source}'")
+        logger.info(f"📥 Received load '{payload_id}' with {item_count} items ({payload_size_bytes} bytes) from '{source}'")
 
-        # Etapa 1: Delay inicial de consumo (mantém mensagem em Unacked para visualização no RabbitMQ)
+        # Step 1: Initial consume delay (keeps message Unacked for visibility in RabbitMQ)
         if CONSUMER_DELAY_SECONDS > 0:
-            logger.info(f"⏳ [{payload_id}] Iniciando processamento (delay inicial: {CONSUMER_DELAY_SECONDS:.2f}s)...")
+            logger.info(f"⏳ [{payload_id}] Starting processing (initial delay: {CONSUMER_DELAY_SECONDS:.2f}s)...")
             sleep_keeping_heartbeat(ch, CONSUMER_DELAY_SECONDS)
 
-        # Etapa 2: Processamento por lote (ou individual se CONSUMER_BATCH_SIZE=1)
+        # Step 2: Batch processing (or per-item if CONSUMER_BATCH_SIZE=1)
         if items and CONSUMER_BATCH_DELAY_SECONDS > 0:
             batch_size = CONSUMER_BATCH_SIZE if CONSUMER_BATCH_SIZE > 0 else len(items)
             total_batches = (len(items) + batch_size - 1) // batch_size
             for batch_idx in range(1, total_batches + 1):
                 if not running:
-                    logger.warning(f"⏸️ [{payload_id}] Interrompido durante encerramento; devolvendo mensagem para a fila.")
+                    logger.warning(f"⏸️ [{payload_id}] Interrupted during shutdown; requeuing message.")
                     if ch.is_open:
                         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
                     return
                 start = (batch_idx - 1) * batch_size
                 batch = items[start:start + batch_size]
-                logger.info(f"⚙️ [{payload_id}] Processando lote {batch_idx}/{total_batches} ({len(batch)} itens)...")
+                logger.info(f"⚙️ [{payload_id}] Processing batch {batch_idx}/{total_batches} ({len(batch)} items)...")
                 sleep_keeping_heartbeat(ch, CONSUMER_BATCH_DELAY_SECONDS)
 
         if not running:
-            logger.warning(f"⏸️ [{payload_id}] Interrompido durante encerramento; devolvendo mensagem para a fila.")
+            logger.warning(f"⏸️ [{payload_id}] Interrupted during shutdown; requeuing message.")
             if ch.is_open:
                 ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
             return
 
-        # Etapa 3: Salva no PostgreSQL
-        db_id = db.insert_carga(
+        # Step 3: Save to PostgreSQL
+        db_id = db.insert_load(
             payload_id=payload_id,
             item_count=item_count,
             payload_size_bytes=payload_size_bytes,
@@ -98,15 +98,15 @@ def process_message(ch, method, properties, body):
             source=source,
         )
 
-        logger.info(f"💾 Carga '{payload_id}' gravada com sucesso no PostgreSQL! (Registro ID: {db_id})")
+        logger.info(f"💾 Load '{payload_id}' saved successfully to PostgreSQL! (Record ID: {db_id})")
 
-        # Etapa 4: Confirma consumo da mensagem no RabbitMQ
+        # Step 4: Acknowledge message consumption in RabbitMQ
         if ch.is_open:
             ch.basic_ack(delivery_tag=method.delivery_tag)
-            logger.info(f"✅ Carga '{payload_id}' confirmada (ACK) no RabbitMQ.")
+            logger.info(f"✅ Load '{payload_id}' acknowledged (ACK) in RabbitMQ.")
     except Exception as e:
-        logger.error(f"❌ Erro ao processar mensagem: {e}", exc_info=True)
-        # Em caso de erro, re-enfileira ou descarta dependendo do caso (aqui faz nack com requeue=False para não travar loop)
+        logger.error(f"❌ Error processing message: {e}", exc_info=True)
+        # On error, discard rather than requeue to avoid an infinite retry loop
         if ch.is_open:
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
@@ -114,11 +114,11 @@ def process_message(ch, method, properties, body):
 def run_worker():
     global running
     logger.info(
-        f"Iniciando Worker Consumer... (delay inicial: {CONSUMER_DELAY_SECONDS:.2f}s, "
-        f"lote: {CONSUMER_BATCH_SIZE} itens, delay/lote: {CONSUMER_BATCH_DELAY_SECONDS:.2f}s)"
+        f"Starting Worker Consumer... (initial delay: {CONSUMER_DELAY_SECONDS:.2f}s, "
+        f"batch: {CONSUMER_BATCH_SIZE} items, delay/batch: {CONSUMER_BATCH_DELAY_SECONDS:.2f}s)"
     )
 
-    # Garante que o banco de dados e a tabela estejam prontos
+    # Ensure database and table are ready
     db.init_db()
 
     credentials = pika.PlainCredentials(RABBITMQ_USER, RABBITMQ_PASSWORD)
@@ -132,13 +132,13 @@ def run_worker():
 
     while running:
         try:
-            logger.info(f"Conectando ao RabbitMQ em {RABBITMQ_HOST}:{RABBITMQ_PORT}...")
+            logger.info(f"Connecting to RabbitMQ at {RABBITMQ_HOST}:{RABBITMQ_PORT}...")
             connection = pika.BlockingConnection(parameters)
             channel = connection.channel()
 
-            # Assegura a existência da fila
+            # Ensure queue exists
             channel.queue_declare(queue=RABBITMQ_QUEUE, durable=True)
-            # Fair dispatch: entrega 1 mensagem por vez para o worker
+            # Fair dispatch: deliver 1 message at a time to the worker
             channel.basic_qos(prefetch_count=1)
 
             channel.basic_consume(
@@ -147,7 +147,7 @@ def run_worker():
                 auto_ack=False,
             )
 
-            logger.info(f" Worker conectado e pronto! Aguardando cargas na fila '{RABBITMQ_QUEUE}'...")
+            logger.info(f"Worker connected and ready! Waiting for loads in queue '{RABBITMQ_QUEUE}'...")
 
             while running and channel.is_open:
                 connection.process_data_events(time_limit=1)
@@ -156,13 +156,13 @@ def run_worker():
                 connection.close()
 
         except pika.exceptions.AMQPConnectionError as e:
-            logger.warning(f"RabbitMQ indisponível ({e}). Tentando novamente em 5 segundos...")
+            logger.warning(f"RabbitMQ unavailable ({e}). Retrying in 5 seconds...")
             time.sleep(5)
         except Exception as e:
-            logger.error(f"Erro inesperado no worker: {e}. Reiniciando conexão em 5 segundos...")
+            logger.error(f"Unexpected worker error: {e}. Reconnecting in 5 seconds...")
             time.sleep(5)
 
-    logger.info("Worker finalizado com sucesso.")
+    logger.info("Worker shut down successfully.")
 
 
 if __name__ == "__main__":

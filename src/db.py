@@ -25,13 +25,13 @@ def get_db_connection():
 
 
 def init_db():
-    """Garante que a tabela cargas_processadas exista no banco de dados."""
+    """Ensure the processed_loads table exists in the database."""
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
             cur.execute(
                 """
-                CREATE TABLE IF NOT EXISTS cargas_processadas (
+                CREATE TABLE IF NOT EXISTS processed_loads (
                     id SERIAL PRIMARY KEY,
                     payload_id VARCHAR(64) NOT NULL,
                     item_count INT NOT NULL,
@@ -44,19 +44,19 @@ def init_db():
             )
         conn.commit()
         conn.close()
-        logger.info("Banco de dados verificado com sucesso (tabela cargas_processadas pronta).")
+        logger.info("Database verified successfully (processed_loads table ready).")
     except Exception as e:
-        logger.warning(f"Aviso ao inicializar tabela no DB: {e}")
+        logger.warning(f"Warning initializing DB table: {e}")
 
 
-def insert_carga(payload_id: str, item_count: int, payload_size_bytes: int, items: list, source: str = "worker"):
-    """Insere um registro de carga processada no PostgreSQL."""
+def insert_load(payload_id: str, item_count: int, payload_size_bytes: int, items: list, source: str = "worker"):
+    """Insert a processed load record into PostgreSQL."""
     conn = get_db_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                INSERT INTO cargas_processadas (payload_id, item_count, payload_size_bytes, items, source)
+                INSERT INTO processed_loads (payload_id, item_count, payload_size_bytes, items, source)
                 VALUES (%s, %s, %s, %s, %s)
                 RETURNING id;
                 """,
@@ -69,8 +69,8 @@ def insert_carga(payload_id: str, item_count: int, payload_size_bytes: int, item
         conn.close()
 
 
-def get_cargas(limit: int = 50):
-    """Retorna as cargas processadas mais recentes."""
+def get_loads(limit: int = 50):
+    """Return the most recent processed loads."""
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -78,7 +78,7 @@ def get_cargas(limit: int = 50):
                 """
                 SELECT id, payload_id, item_count, payload_size_bytes, items, source,
                        to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') as created_at
-                FROM cargas_processadas
+                FROM processed_loads
                 ORDER BY id DESC
                 LIMIT %s;
                 """,
@@ -90,13 +90,13 @@ def get_cargas(limit: int = 50):
 
 
 def check_db_health():
-    """Checa se o PostgreSQL está acessível."""
+    """Check whether PostgreSQL is reachable."""
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
             cur.execute("SELECT 1;")
         conn.close()
-        return True, "Conectado"
+        return True, "Connected"
     except Exception as e:
         return False, str(e)
 

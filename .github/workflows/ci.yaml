@@ -1,4 +1,4 @@
-name: CI — Build e Push de Imagem
+name: CI — Build and Push Image
 
 on:
   push:
@@ -15,15 +15,15 @@ env:
 
 jobs:
   build-and-push:
-    name: Build, Push e Atualizar Manifesto
+    name: Build, Push, and Update Manifest
     runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
 
     steps:
-      # ── 1. Checkout (usa GITHUB_TOKEN padrão para garantir que o clone funcione) ──
-      - name: Checkout do repositório
+      # ── 1. Checkout (uses default GITHUB_TOKEN to ensure clone succeeds) ──
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       # ── 2. Define the image tag with the commit SHA ─────────────

@@ -51,7 +51,7 @@ spec:
             - name: RABBITMQ_PASSWORD
               value: "admin123"
             - name: RABBITMQ_QUEUE
-              value: "cargas"
+              value: "loads"
             - name: PUBLISH_DELAY_SECONDS
               value: "0.5"
           resources:

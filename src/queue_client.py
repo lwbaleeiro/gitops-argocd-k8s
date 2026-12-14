@@ -10,7 +10,7 @@ RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "rabbitmq")
 RABBITMQ_PORT = int(os.getenv("RABBITMQ_PORT", "5672"))
 RABBITMQ_USER = os.getenv("RABBITMQ_USER", "admin")
 RABBITMQ_PASSWORD = os.getenv("RABBITMQ_PASSWORD", "admin123")
-RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "cargas")
+RABBITMQ_QUEUE = os.getenv("RABBITMQ_QUEUE", "loads")
 
 
 def get_rabbitmq_connection():
@@ -33,7 +33,7 @@ def _build_message_properties():
 
 
 def publish_message(data: dict, queue_name: str = RABBITMQ_QUEUE):
-    """Publica um payload em formato JSON na fila RabbitMQ."""
+    """Publish a JSON payload to the RabbitMQ queue."""
     connection = get_rabbitmq_connection()
     try:
         channel = connection.channel()
@@ -45,7 +45,7 @@ def publish_message(data: dict, queue_name: str = RABBITMQ_QUEUE):
             body=message_body,
             properties=_build_message_properties(),
         )
-        logger.info(f"Mensagem enviada para a fila '{queue_name}': {data.get('payload_id')}")
+        logger.info(f"Message sent to queue '{queue_name}': {data.get('payload_id')}")
     finally:
         if connection.is_open:
             connection.close()
@@ -56,7 +56,7 @@ def publish_messages_batch(
     queue_name: str = RABBITMQ_QUEUE,
     delay_seconds: float = 0.0,
 ):
-    """Publica uma lista de payloads reutilizando a conexão, com delay entre cada envio."""
+    """Publish a list of payloads reusing the connection, with a delay between each message."""
     if not payloads:
         return
 
@@ -75,7 +75,7 @@ def publish_messages_batch(
                 properties=_build_message_properties(),
             )
             logger.info(
-                f"Mensagem {idx}/{total} enviada para a fila '{queue_name}': {data.get('payload_id')}"
+                f"Message {idx}/{total} sent to queue '{queue_name}': {data.get('payload_id')}"
             )
             if idx < total and delay_seconds > 0:
                 if connection.is_open:
@@ -88,14 +88,14 @@ def publish_messages_batch(
 
 
 def check_rabbitmq_health(queue_name: str = RABBITMQ_QUEUE):
-    """Checa a conexão com RabbitMQ e retorna status e total de mensagens pendentes na fila."""
+    """Check RabbitMQ connectivity and return status and pending message count in the queue."""
     try:
         connection = get_rabbitmq_connection()
         channel = connection.channel()
         q = channel.queue_declare(queue=queue_name, durable=True, passive=False)
         message_count = q.method.message_count
         connection.close()
-        return True, f"Conectado ({message_count} mensagens na fila)"
+        return True, f"Connected ({message_count} messages in queue)"
     except Exception as e:
         return False, str(e)
 
